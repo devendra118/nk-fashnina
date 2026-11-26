@@ -259,6 +259,8 @@ select.field { padding-right: 34px; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .rv { opacity: 1; transform: none; }
 }
+/* numbers ko seedha (1, 2, 3) dikhao, "I" jaisa nahi */
+body, h1, h2, h3, .font-serif { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
 
 /* Tailwind utilities last, so `hidden`, `absolute`, `w-auto` etc. win over the theme classes above */
 @tailwind utilities;
