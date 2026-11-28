@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { shrink } from '../lib/resize'
 import { ImagePlus, X } from 'lucide-react'
 import { adb, isDemo } from './db'
 import { inr } from '../config/store'
@@ -31,7 +32,7 @@ export default function Products() {
       const v = await adb.from('product_variants').upsert(SIZES.map(s => ({ product_id: pid, sku: `${row.sku}-${s}`, size: s, stock: Math.max(0, Math.floor(Number(f.stock[s]) || 0)) })), { onConflict: 'sku' }); if (v.error) throw v.error
       let n = f.images.length
       for (const file of f.files as File[]) {
-        const path = `${pid}/${Date.now()}-${file.name.replace(/[^\w.]/g, '_')}`; const up = await adb.storage.from('product-images').upload(path, file); if (up.error) throw up.error
+        const small = await shrink(file); const path = `${pid}/${Date.now()}-${small.name}`; const up = await adb.storage.from('product-images').upload(path, small.blob, { contentType: small.blob.type }); if (up.error) throw up.error
         const ins = await adb.from('product_images').insert({ product_id: pid, url: adb.storage.from('product-images').getPublicUrl(path).data.publicUrl, sort_order: n, is_main: n === 0 }); if (ins.error) throw ins.error; n++
       }
       setF(null); await reload()
