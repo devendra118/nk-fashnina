@@ -33,3 +33,7 @@ src/components/AutoRail.tsx (new), src/pages/Home.tsx, src/pages/Auth.tsx, src/p
 ## Security fix (important): run supabase/migration_006.sql
 A logged-in customer could change their own profile `role` to `admin` through the Supabase API (the "own_upd" policy allowed it).
 migration_006.sql limits website updates to full_name + phone and blocks any role change from the website.
+
+## Continue with Google
+- Login + signup pages: "Continue with Google" button (Supabase OAuth). Returns the customer to the page they came from (on-site paths only).
+- Setup steps (Google Cloud + Supabase): GOOGLE-LOGIN.md.

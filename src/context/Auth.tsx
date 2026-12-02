@@ -13,6 +13,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
   const login = async (email: string, password: string) => (await sb!.auth.signInWithPassword({ email, password })).error?.message
   const signup = async (name: string, email: string, password: string) => { const r = await sb!.auth.signUp({ email, password, options: { data: { full_name: name } } }); return { error: r.error?.message, needsConfirm: !r.data.session } }
+  /** Google sign-in. Leaves the site for Google, then comes back to `next` (an on-site path only). Returns an error message if it could not start. */
+  const loginWithGoogle = async (next = '/account') => {
+    const path = next.startsWith('/') && !next.startsWith('//') ? next : '/account'
+    const { error } = await sb!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + path, queryParams: { prompt: 'select_account' } } })
+    return error?.message
+  }
   const logout = () => sb!.auth.signOut()
-  return <Ctx.Provider value={{ user, role, isAdmin: role === 'admin', loading, login, signup, logout, configured: !!sb }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ user, role, isAdmin: role === 'admin', loading, login, signup, loginWithGoogle, logout, configured: !!sb }}>{children}</Ctx.Provider>
 }

@@ -397,5 +397,13 @@ body::before { background: radial-gradient(55vw 50vh at 8% 10%, var(--g1), trans
 .field { background: rgba(255, 255, 255, .45); }
 @media (prefers-reduced-motion: reduce) { body::before, .hero, .mq, .btn-t, .site-footer::before { animation: none; } }
 
+
+/* Continue with Google */
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 18px; border-radius: 10px; border: 1px solid #dadce0; background: #fff; color: #3c4043; font: 500 15px/1 Roboto, Jost, system-ui, sans-serif; letter-spacing: .01em; box-shadow: 0 1px 2px rgba(60, 64, 67, .2); transition: box-shadow .25s, transform .25s, background .25s; }
+.btn-google:hover:not(:disabled) { background: #f8faff; box-shadow: 0 6px 16px -6px rgba(66, 133, 244, .55); transform: translateY(-2px); }
+.btn-google:disabled { opacity: .55; cursor: not-allowed; }
+.or-line { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
+
 /* Tailwind utilities last, so `hidden`, `absolute`, `w-auto` etc. win over the theme classes above */
 @tailwind utilities;
