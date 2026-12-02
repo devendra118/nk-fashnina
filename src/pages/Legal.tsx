@@ -22,6 +22,7 @@ const build = (): Record<string, [string, [string, string][]]> => { const contac
     ['Cookies and local storage', 'Your cart and wishlist are saved in your own browser so they are there when you return. We do not use advertising trackers.'],
     ['Your choices', `To see, correct or delete your information, email ${store.email}. We keep order records as long as needed for accounts and legal requirements.`]]],
   terms: ['Terms of service', [
+    ['Business details', `Legal name: ${store.legalName}. Trade name: ${store.tradeName}. ${store.gstin ? 'GSTIN: ' + store.gstin + '. ' : ''}Location: ${store.location}.`],
     ['About these terms', `This website is operated by ${store.brandName}, ${store.location}. By ordering you agree to these terms and our Shipping, Returns and Privacy policies.`],
     ['Products', 'We try to show colours and details accurately, but photos and screens vary, and handcrafted pieces can differ slightly. Sizes are described on each product page.'],
     ['Prices and orders', 'All prices are in Indian rupees. An order is accepted when we confirm it. We may cancel and fully refund an order if an item is unavailable or a pricing error occurred.'],

@@ -22,10 +22,12 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const reset = async () => { if (!f.email) return setMsg({ t: 'Enter your email above first.' }); const { error } = await sb!.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + '/login' }); setMsg(error ? { t: error.message } : { t: 'Password reset link sent to your email.', ok: true }) }
   const next = sp.get('next') ? `?next=${encodeURIComponent(sp.get('next')!)}` : ''
   return <div className="auth">
-    <div className="art"><div className="blob b1" /><div className="blob b2" /><img src={ph('auth', su ? 3 : 0)} alt="" />
+    <div className="art"><div className="blob b1" /><div className="blob b2" /><img className="art-photo" src={ph('auth', su ? 3 : 0)} alt="" />
+      <img className="art-logo" src="/logo-white.png" alt="NK fashnina" width="96" height="96" />
       <div className="gc glass" style={{ left: '8%', bottom: '12%' }}>{su ? 'Members get' : 'Welcome back to'}<b>{su ? 'Early access to drops' : 'NK. fashnina'}</b></div></div>
     <form onSubmit={submit} noValidate className="pg">
-      <p className="kicker">{su ? 'Join the label' : 'My account'}</p>
+      <Link to="/" aria-label="Back to NK. fashnina home" className="auth-mark"><span className="logo-mark" role="img" aria-label="NK fashnina logo" /></Link>
+      <p className="kicker mt-4">{su ? 'Join the label' : 'My account'}</p>
       <h1 className="mt-2 text-5xl">{su ? 'Create account' : 'Welcome back'}</h1>
       <p className="sub">{su ? 'Track orders and save your wishlist' : 'Log in to see your orders'}</p>
       {!configured && <p className="panel mb-4 text-sm" role="note">Login is not switched on yet: the store database (Supabase) still needs to be connected.</p>}

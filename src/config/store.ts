@@ -8,7 +8,8 @@ export const store = {
   announcement: '', // empty = automatic: free-shipping / COD / Jaipur line
   location: 'Jaipur, Rajasthan, India',
   businessAddress: 'Jaipur, Rajasthan, India', // shown on invoices
-  gstin: '', // shown on invoices only when filled in (Admin → Settings)
+  gstin: '08RWTPK5770D1ZN', // shown in the footer, Terms page and invoices (Admin → Settings can override)
+  legalName: 'Neha Kumawat', tradeName: 'NK FASHNINA', // as registered on GST
   instagram: 'https://www.instagram.com/neha.kumaw288/',
   instagramHandle: '@neha.kumaw288',
   whatsapp: '918302296663', // digits with country code

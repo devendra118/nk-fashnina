@@ -1,7 +1,8 @@
 import { getStore } from '@netlify/blobs'
 import { useSupabase, rpc, sb } from '../lib/supabase'
-import { finalize, mail } from '../lib/orders'
+import { finalize, notifyPaid } from '../lib/orders'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { guard } from '../lib/guard'
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } })
 const legacy = async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -21,10 +22,11 @@ const supa = async (req: Request) => {
   if (req.method !== 'POST' || !secret || !b.razorpay_order_id) return json({ error: 'Invalid request' }, 400)
   const exp = createHmac('sha256', secret).update(`${b.razorpay_order_id}|${b.razorpay_payment_id}`).digest('hex'); const given = String(b.razorpay_signature ?? '')
   if (given.length !== exp.length || !timingSafeEqual(Buffer.from(given), Buffer.from(exp))) return json({ error: 'Payment verification failed' }, 400)
-  const rows = await sb(`orders?razorpay_order_id=eq.${encodeURIComponent(b.razorpay_order_id)}&select=id,order_number,total,name`)
+  const rows = await sb(`orders?razorpay_order_id=eq.${encodeURIComponent(b.razorpay_order_id)}&select=id,order_number,total,name,email`)
   if (!rows?.length) return json({ error: 'Order not found' }, 404)
-  const res = await rpc('confirm_order_payment', { p_order: rows[0].id, p_payment: b.razorpay_payment_id, p_amount: rows[0].total })
-  if (res === 'ok' || res === 'paid_stock_shortfall') await mail(process.env.OWNER_EMAIL, `Paid order ${rows[0].order_number}${res !== 'ok' ? ' (STOCK SHORTFALL)' : ''}`, `<p>${rows[0].order_number}: Rs ${rows[0].total}, ${rows[0].name}</p>`)
+  let res: string; try { res = await rpc('confirm_order_payment', { p_order: rows[0].id, p_payment: b.razorpay_payment_id, p_amount: rows[0].total }) } catch { return json({ error: 'Could not confirm the payment' }, 500) }
+  if (res === 'ok' || res === 'paid_stock_shortfall') await notifyPaid(rows[0], res)
+  else if (res !== 'already_paid') return json({ error: 'Could not confirm the payment' }, 409)   // not_found / amount_mismatch: never tell the customer it worked
   return json({ ok: true, orderId: rows[0].order_number })
 }
-export default (req: Request) => (useSupabase() ? supa(req) : legacy(req))
+export default guard('verify-payment', (req: Request) => (useSupabase() ? supa(req) : legacy(req)))

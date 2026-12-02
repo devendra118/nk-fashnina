@@ -29,7 +29,13 @@ export default function Products() {
       const row: any = { name: f.name.trim(), sku: f.sku.trim().toUpperCase(), slug: f.slug || slugify(f.name), category_id: f.category_id || null, price: Number(f.price), sale_price: f.sale_price === '' ? null : Number(f.sale_price), fabric: f.fabric, collection: f.collection, occasion: f.occasion, description: f.description, featured: f.featured, new_arrival: f.new_arrival, best_seller: f.best_seller, active: f.active }
       const r = f.id ? await adb.from('products').update(row).eq('id', f.id).select().single() : await adb.from('products').insert(row).select().single(); if (r.error) throw r.error
       const pid = r.data.id
-      const v = await adb.from('product_variants').upsert(SIZES.map(s => ({ product_id: pid, sku: `${row.sku}-${s}`, size: s, stock: Math.max(0, Math.floor(Number(f.stock[s]) || 0)) })), { onConflict: 'sku' }); if (v.error) throw v.error
+      // One row per size: update the existing size row (even if the SKU changed) so editing never creates duplicate sizes.
+      const ex = await adb.from('product_variants').select('id,size').eq('product_id', pid); if (ex.error) throw ex.error
+      for (const s of SIZES) {
+        const stock = Math.max(0, Math.floor(Number(f.stock[s]) || 0)); const old = (ex.data ?? []).find((x: any) => x.size === s)
+        const w = old ? await adb.from('product_variants').update({ sku: `${row.sku}-${s}`, stock, active: true }).eq('id', old.id) : await adb.from('product_variants').insert({ product_id: pid, sku: `${row.sku}-${s}`, size: s, stock })
+        if (w.error) throw w.error
+      }
       let n = f.images.length
       for (const file of f.files as File[]) {
         const small = await shrink(file); const path = `${pid}/${Date.now()}-${small.name}`; const up = await adb.storage.from('product-images').upload(path, small.blob, { contentType: small.blob.type }); if (up.error) throw up.error
@@ -39,8 +45,8 @@ export default function Products() {
     } catch (e: any) { setMsg(e.message || 'Could not save') }
     setBusy(false)
   }
-  const del = async (id: string) => { if (confirm('Delete this product permanently? Past orders keep their details.')) { await adb.from('products').delete().eq('id', id); reload() } }
-  const toggle = async (p: any) => { await adb.from('products').update({ active: !p.active }).eq('id', p.id); reload() }
+  const del = async (id: string) => { if (confirm('Delete this product permanently? Past orders keep their details.')) { const { error } = await adb.from('products').delete().eq('id', id); if (error) alert(error.message); reload() } }
+  const toggle = async (p: any) => { const { error } = await adb.from('products').update({ active: !p.active }).eq('id', p.id); if (error) alert(error.message); reload() }
   const Inp = (l: string, k: string, t = 'text', hint = '') => <label className="lbl">{l}<input type={t} min={t === 'number' ? 0 : undefined} className="field" value={f[k] ?? ''} onChange={e => setF({ ...f, [k]: e.target.value })} />{hint && <small className="opacity-60">{hint}</small>}</label>
 
   if (f) return <>
@@ -55,7 +61,7 @@ export default function Products() {
       <div className="flex flex-wrap gap-x-5 text-sm">{([['active', 'Live on website'], ['featured', 'Featured'], ['new_arrival', 'New arrival'], ['best_seller', 'Best seller']] as const).map(([k, l]) => <label key={k} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!f[k]} onChange={e => setF({ ...f, [k]: e.target.checked })} style={{ accentColor: '#B5502F' }} />{l}</label>)}</div>
       <div><p className="text-sm">Photos <small className="opacity-60">(first photo is the main one; portrait 4:5 works best)</small></p>
         <div className="mt-2 flex flex-wrap gap-2">
-          {f.images.map((im: any) => <div key={im.id} className="relative"><img src={im.url} alt="" className="h-28 w-[88px] rounded-md object-cover" /><button aria-label="Remove photo" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white" onClick={async () => { await adb.from('product_images').delete().eq('id', im.id); setF({ ...f, images: f.images.filter((x: any) => x.id !== im.id) }) }}><X size={14} /></button></div>)}
+          {f.images.map((im: any) => <div key={im.id} className="relative"><img src={im.url} alt="" className="h-28 w-[88px] rounded-md object-cover" /><button aria-label="Remove photo" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white" onClick={async () => { const r = await adb.from('product_images').delete().eq('id', im.id); if (r.error) return setMsg(r.error.message); setF({ ...f, images: f.images.filter((x: any) => x.id !== im.id) }) }}><X size={14} /></button></div>)}
           {f.files.map((file: File, i: number) => <div key={i} className="relative"><img src={URL.createObjectURL(file)} alt="" className="h-28 w-[88px] rounded-md object-cover opacity-80" /><span className="absolute inset-x-1 bottom-1 rounded bg-black/60 px-1 text-[10px] text-white">New</span></div>)}
           <label className="grid h-28 w-[88px] cursor-pointer place-items-center rounded-md border-2 border-dashed border-[#E6DBC8] text-center text-xs opacity-80 hover:opacity-100"><span><ImagePlus className="mx-auto mb-1" size={20} />Add photos</span><input type="file" accept="image/*" multiple className="sr-only" onChange={e => setF({ ...f, files: [...f.files, ...Array.from(e.target.files ?? [])] })} /></label>
         </div></div>

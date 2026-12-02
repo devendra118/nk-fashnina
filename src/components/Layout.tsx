@@ -1,6 +1,6 @@
 import { useState, useLayoutEffect, useEffect, ReactNode } from 'react'
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { User, Heart, Menu, MessageCircle, Search, ShoppingBag, X, Minus, Plus, Instagram } from 'lucide-react'
+import { User, Heart, Menu, MessageCircle, Search, ShoppingBag, X, Minus, Plus, Instagram, ArrowUp } from 'lucide-react'
 import { store, waLink, inr, announcement } from '../config/store'
 import { categories } from '../data/categories'
 import { useShop } from '../context/Shop'
@@ -17,6 +17,21 @@ export function useReveal(dep: unknown) {
     scan(); const t = window.setTimeout(scan, 400)
     return () => { io.disconnect(); window.clearTimeout(t) }
   }, [dep])
+}
+
+/** Thin gradient progress bar under the header + a back-to-top button that appears after scrolling. */
+function ScrollUi() {
+  const [pct, setPct] = useState(0); const [top, setTop] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const h = document.documentElement.scrollHeight - innerHeight; setPct(h > 0 ? Math.min(100, (scrollY / h) * 100) : 0); setTop(scrollY > 700) }) }
+    on(); addEventListener('scroll', on, { passive: true }); addEventListener('resize', on)
+    return () => { cancelAnimationFrame(raf); removeEventListener('scroll', on); removeEventListener('resize', on) }
+  }, [])
+  return <>
+    <div className="scroll-bar" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>
+    <button className={`to-top ${top ? 'on' : ''}`} aria-label="Back to top" tabIndex={top ? 0 : -1} onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}><ArrowUp size={20} /></button>
+  </>
 }
 
 function CartDrawer() {
@@ -51,7 +66,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => { document.body.style.overflow = menu ? 'hidden' : ''; return () => { document.body.style.overflow = '' } }, [menu])
   const submit = (e: React.FormEvent) => { e.preventDefault(); if (!q.trim()) return; go('/search?q=' + encodeURIComponent(q.trim())); setSearching(false); setMenu(false) }
   const [brand, dotRest] = [store.brandName.split('.')[0], store.brandName.includes('.') ? store.brandName.slice(store.brandName.indexOf('.') + 1) : '']
-  const Logo = () => <Link to="/" className="logo" aria-label={`${store.brandName} home`}>{brand}{store.brandName.includes('.') && <i>.</i>}{dotRest}</Link>
+  const Logo = () => <Link to="/" className="logo logo-lock" aria-label={`${store.brandName} home`}><span className="logo-mark" role="img" aria-label="NK fashnina logo" /><span>{brand}{store.brandName.includes('.') && <i>.</i>}{dotRest}</span></Link>
   return <>
     <a href="#main" onClick={e => { e.preventDefault(); const m = document.getElementById('main'); m?.focus(); m?.scrollIntoView() }} className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[80] focus:rounded focus:bg-ivory focus:p-3">Skip to content</a>
     <div className="bar">{announcement()}</div>
@@ -64,7 +79,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         </nav>
         <div className="flex items-center">
           <button className="ic" aria-label="Search" aria-expanded={searching} onClick={() => setSearching(s => !s)}><Search size={20} /></button>
-          <Link to={user ? '/account' : '/login'} aria-label={user ? 'My account' : 'Log in'} className="ic hidden sm:inline-grid"><User size={20} /></Link>
+          {user
+            ? <Link to="/account" aria-label="My account" className="ic"><User size={20} /></Link>
+            : <><Link to="/login" aria-label="Log in" className="ic md:hidden"><User size={20} /></Link>
+              <Link to="/login" className="nav-a hidden !px-3 md:inline-block">Log in</Link>
+              <Link to="/signup" className="btn btn-t btn-sm hidden md:inline-flex">Sign up</Link></>}
           <Link to="/wishlist" aria-label={`Wishlist (${wish.length})`} className="ic"><Heart size={20} />{wish.length > 0 && <span className="badge">{wish.length}</span>}</Link>
           <Link to="/cart" aria-label={`Bag (${count})`} className="ic"><ShoppingBag size={20} />{count > 0 && <span className="badge">{count}</span>}</Link>
         </div>
@@ -85,17 +104,18 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside></div>}
     <style>{'@keyframes slideL{from{transform:translateX(-100%)}}'}</style>
     <CartDrawer />
+    <ScrollUi />
     <main id="main" tabIndex={-1} key={pathname} className="pg outline-none">{children}</main>
     <footer className="site-footer">
       <div className="mx-auto grid max-w-[1360px] gap-10 px-5 py-14 md:grid-cols-4">
-        <div><p className="logo text-[30px]">{brand}<i style={{ color: '#F0A27F', fontStyle: 'normal' }}>.</i>{dotRest}</p><p className="mt-2 text-sm opacity-70">{store.location}</p>
+        <div><img src="/logo-white.png" alt="NK fashnina: style in every thread" className="footer-logo" width="120" height="120" loading="lazy" /><p className="logo mt-3 text-[30px]">{brand}<i style={{ color: '#F0A27F', fontStyle: 'normal' }}>.</i>{dotRest}</p><p className="mt-2 text-sm opacity-70">{store.location}</p>
           {store.email && <a className="mt-1 block text-sm" href={`mailto:${store.email}`}>{store.email}</a>}{store.phone && <a className="block text-sm" href={`tel:${store.phone.replace(/\s/g, '')}`}>{store.phone}</a>}</div>
         <div className="space-y-2 text-sm"><p className="font-serif text-xl">Shop</p>{categories.map(c => <Link key={c.id} className="block" to={`/shop/${c.slug}`}>{c.name}</Link>)}</div>
         <div className="space-y-2 text-sm"><p className="font-serif text-xl">Customer care</p><Link className="block" to="/contact">Contact</Link><Link className="block" to="/faq">FAQ</Link><Link className="block" to="/shipping">Shipping</Link><Link className="block" to="/returns">Returns &amp; exchange</Link><Link className="block" to="/privacy">Privacy</Link><Link className="block" to="/terms">Terms</Link></div>
         <div className="space-y-2 text-sm"><p className="font-serif text-xl">The label</p>{more.map(([n, to]) => <Link key={to} className="block" to={to}>{n}</Link>)}
           <a className="mt-3 inline-flex items-center gap-2" href={store.instagram} target="_blank" rel="noreferrer"><Instagram size={16} />{store.instagramHandle}</a></div>
       </div>
-      <div className="border-t border-white/10 px-5 py-5 text-center text-xs opacity-70">© {new Date().getFullYear()} {store.brandName} · Designed &amp; handcrafted in Jaipur</div>
+      <div className="foot-bar border-t border-white/10 px-5 py-5 text-center text-xs opacity-70">© {new Date().getFullYear()} {store.brandName} · Designed &amp; handcrafted in Jaipur{store.gstin && <span className="mt-1 block">{store.tradeName} ({store.legalName}) · GSTIN {store.gstin}</span>}</div>
     </footer>
     {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp" className="fixed bottom-5 right-5 z-30 grid h-14 w-14 place-items-center rounded-full text-white shadow-lg transition-transform hover:scale-110" style={{ background: 'linear-gradient(135deg,#25D366,#128C7E)' }}><MessageCircle /></a>}
   </>

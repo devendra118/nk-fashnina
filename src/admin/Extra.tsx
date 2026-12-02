@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { adb } from './db'
 import { applySettings } from '../lib/hydrate'
+import { store } from '../config/store'
 
 const slug = (s: string) => s.toLowerCase().replace(/&/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const useFlash = () => { const [m, setM] = useState<{ t: string; bad?: boolean } | null>(null); return [m, (t: string, bad = false) => { setM({ t, bad }); setTimeout(() => setM(null), 3000) }] as const }
@@ -48,12 +49,12 @@ const GROUPS: [string, [string, string, string?][]][] = [
   ['Homepage', [['hero_kicker', 'Small line above headline'], ['hero_title', 'Homepage headline', 'Put *stars* around a word to colour it. Homepage banners, if any, replace this.'], ['tagline', 'Homepage text'], ['announcement', 'Top announcement bar', 'Leave empty for the automatic free-shipping / COD line']]],
   ['Contact', [['store_name', 'Store name'], ['contact_email', 'Email'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp number', 'Digits with country code, e.g. 918302296663'], ['instagram', 'Instagram link']]],
   ['Shipping', [['shipping_fee', 'Shipping fee (₹)'], ['free_shipping_above', 'Free shipping above (₹)']]],
-  ['Invoices', [['business_address', 'Business address on invoices'], ['gstin', 'GSTIN (only if registered)', 'Leave empty if the business is not GST-registered']]],
+  ['Invoices', [['business_address', 'Business address on invoices'], ['gstin', 'GSTIN', 'Shown in the website footer, Terms page and on invoices']]],
 ]
 const NUM = ['shipping_fee', 'free_shipping_above']
 export function StoreSettings() {
   const [s, setS] = useState<any>(null); const [m, flash] = useFlash(); const [busy, setBusy] = useState(false)
-  useEffect(() => { adb.from('store_settings').select('key,value').then(({ data }: any) => setS(Object.fromEntries((data ?? []).map((x: any) => [x.key, typeof x.value === 'string' ? x.value : JSON.stringify(x.value)])))) }, [])
+  useEffect(() => { adb.from('store_settings').select('key,value').then(({ data }: any) => { const o: any = Object.fromEntries((data ?? []).map((x: any) => [x.key, typeof x.value === 'string' ? x.value : JSON.stringify(x.value)])); if (!o.gstin) o.gstin = store.gstin; setS(o) }) }, [])
   if (!s) return <p>Loading…</p>
   const save = async () => {
     setBusy(true)

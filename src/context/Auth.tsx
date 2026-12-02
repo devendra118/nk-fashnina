@@ -6,7 +6,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<any>(null); const [role, setRole] = useState('customer'); const [loading, setLoading] = useState(!!sb)
   useEffect(() => {
     if (!sb) return
-    const load = async (u: any) => { setUser(u); if (u) { const { data } = await sb!.from('profiles').select('role').eq('id', u.id).single(); setRole(data?.role ?? 'customer') } else setRole('customer'); setLoading(false) }
+    const load = async (u: any) => { let r = 'customer'; if (u) { const { data } = await sb!.from('profiles').select('role').eq('id', u.id).single(); r = data?.role ?? 'customer' } setRole(r); setUser(u); setLoading(false) }
     sb.auth.getSession().then(({ data }) => load(data.session?.user ?? null))
     const { data: l } = sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => load(s?.user ?? null), 0) })
     return () => l.subscription.unsubscribe()

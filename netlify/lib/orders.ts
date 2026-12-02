@@ -7,6 +7,12 @@ export async function mail(to: string | undefined, subject: string, html: string
   const k = process.env.RESEND_API_KEY; if (!k || !to) return
   try { await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body: JSON.stringify({ from: process.env.FROM_EMAIL || 'NK. fashnina <onboarding@resend.dev>', to: [to], subject, html }) }) } catch { /* never block an order on email */ }
 }
+/** Owner + customer emails for a Supabase order whose payment was just confirmed. Call only when the RPC result was 'ok' / 'paid_stock_shortfall' (not 'already_paid') so it never sends twice. */
+export async function notifyPaid(o: { order_number: string; total: number | string; name: string; email?: string }, res: string) {
+  const owner = process.env.OWNER_EMAIL || cfg.email
+  await mail(owner, `Paid order ${o.order_number}${res !== 'ok' ? ' (STOCK SHORTFALL: refund or restock)' : ''}`, `<p>${esc(o.order_number)}: ${inr(Number(o.total))}, ${esc(o.name)}</p>`)
+  await mail(o.email, `Your NK. fashnina order ${o.order_number}`, `<p>Thank you, ${esc(o.name)}. Your payment of ${inr(Number(o.total))} is confirmed for order ${esc(o.order_number)}.</p><p>Questions? WhatsApp ${esc(cfg.phone)}.</p>`)
+}
 // Idempotent: counts stock and sends emails once per order (payment confirmed, or COD placed).
 export async function finalize(order: any) {
   const db = getStore('orders'); const fresh: any = (await db.get(order.orderId, { type: 'json' })) ?? order

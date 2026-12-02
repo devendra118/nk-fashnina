@@ -10,16 +10,22 @@ const GROUPS: [string, string[]][] = [['All', []], ['New', ['PAID', 'CONFIRMED']
 
 export default function Orders() {
   const { user } = useAuth(); const [sp, setSp] = useSearchParams()
-  const [orders, setOrders] = useState<any[] | null>(null); const [g, setG] = useState('All'); const [track, setTrack] = useState<Record<string, string>>({}); const [saved, setSaved] = useState('')
+  const [orders, setOrders] = useState<any[] | null>(null); const [g, setG] = useState('All'); const [track, setTrack] = useState<Record<string, string>>({}); const [saved, setSaved] = useState(''); const [badMsg, setBadMsg] = useState(false)
   const q = sp.get('q') ?? ''
-  const reload = async () => { const { data } = await adb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(300); setOrders(data ?? []) }
+  const reload = async () => { const { data, error } = await adb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(300); if (error) flash('Could not load orders: ' + error.message, true); setOrders(data ?? []) }
   useEffect(() => { reload() }, [])
   const setStatus = async (o: any, status: string) => {
     const patch: any = { status }; if (o.payment_method === 'cod' && status === 'DELIVERED') patch.payment_status = 'paid'
-    await adb.from('orders').update(patch).eq('id', o.id); await adb.from('order_status_history').insert({ order_id: o.id, status, changed_by: user?.id ?? null }); flash(`${o.order_number} → ${nice(status)}`); reload()
+    const u = await adb.from('orders').update(patch).eq('id', o.id); if (u.error) { flash('Could not update: ' + u.error.message, true); return reload() }
+    await adb.from('order_status_history').insert({ order_id: o.id, status, changed_by: user?.id ?? null }); flash(`${o.order_number} → ${nice(status)}`); reload()
   }
-  const saveTrack = async (o: any) => { await adb.from('orders').update({ tracking_url: track[o.id] || null }).eq('id', o.id); flash('Tracking link saved'); reload() }
-  const flash = (m: string) => { setSaved(m); setTimeout(() => setSaved(''), 2200) }
+  const saveTrack = async (o: any) => {
+    const url = (track[o.id] ?? o.tracking_url ?? '').trim()
+    if (url && !/^https?:\/\//i.test(url)) return flash('Tracking link must start with http:// or https://', true)
+    const { error } = await adb.from('orders').update({ tracking_url: url || null }).eq('id', o.id); if (error) return flash(error.message, true)
+    flash('Tracking link saved'); reload()
+  }
+  const flash = (m: string, bad = false) => { setSaved(m); setBadMsg(bad); setTimeout(() => setSaved(''), 3000) }
   const groupOf = GROUPS.find(x => x[0] === g)![1]
   const shown = (orders ?? []).filter(o => (!groupOf.length || groupOf.includes(o.status)) && (!q || [o.order_number, o.name, o.email, o.phone].join(' ').toLowerCase().includes(q.toLowerCase())))
   const count = (st: string[]) => (orders ?? []).filter(o => !st.length || st.includes(o.status)).length
@@ -27,7 +33,7 @@ export default function Orders() {
     <h1>Orders</h1><p className="text-sm opacity-70">Update a status and the customer sees it in their account.</p>
     <div className="mt-4 flex gap-2 overflow-x-auto pb-1">{GROUPS.map(([n, st]) => <button key={n} className={`chip ${g === n ? 'on' : ''}`} onClick={() => setG(n)}>{n} <span className="opacity-60">{count(st)}</span></button>)}</div>
     <input className="field mt-3" placeholder="Search order no., name, phone or email" aria-label="Search orders" value={q} onChange={e => setSp(e.target.value ? { q: e.target.value } : {}, { replace: true })} />
-    {saved && <p role="status" className="mt-3 text-sm text-green-700">✓ {saved}</p>}
+    {saved && <p role="status" className={`mt-3 text-sm ${badMsg ? 'err' : 'text-green-700'}`}>{badMsg ? '' : '✓ '}{saved}</p>}
     {!orders ? <p className="mt-4">Loading…</p> : !shown.length ? <div className="apanel text-sm opacity-80">No orders here yet.</div> :
       shown.map(o => { const a = o.shipping_address ?? {}; const wa = `https://wa.me/${String(o.phone).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(`Hello ${o.name}, this is NK. fashnina about your order ${o.order_number}.`)}`
         return <div key={o.id} className="apanel text-sm">

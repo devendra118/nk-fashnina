@@ -9,7 +9,7 @@ export function applySettings(rows: { key: string; value: any }[]) {
     const k = SETTING_MAP[x.key]; if (!k || x.value === null || x.value === undefined) continue
     if (x.key === 'home_banners') { if (Array.isArray(x.value)) (store as any).banners = x.value; continue }
     if (x.key === 'cod_enabled') { store.codEnabled = x.value === true || x.value === 'true'; continue }
-    if (x.value === '' && !['announcement', 'gstin'].includes(x.key)) continue
+    if (x.value === '' && !['announcement'].includes(x.key)) continue
     ;(store as any)[k] = ['shipping_fee', 'free_shipping_above'].includes(x.key) ? Number(x.value) : x.value
   }
 }

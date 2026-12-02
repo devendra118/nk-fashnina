@@ -33,7 +33,7 @@ export function Invoice() {
       <div className="flex gap-2"><a className="btn btn-o" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16} />Send on WhatsApp</a><button className="btn btn-t" onClick={() => window.print()}><Printer size={16} />Print / Save PDF</button></div></div>
     <article className="invoice" aria-label={`Invoice ${invoiceNo(o)}`}>
       <header className="flex flex-wrap justify-between gap-6 border-b border-[#e7dfd2] pb-6">
-        <div><p className="logo !text-[32px]">NK<i>.</i> fashnina</p><p className="mt-1 whitespace-pre-line text-[13px] text-[#6b5d52]">{store.businessAddress}{'\n'}{store.email} · {store.phone}</p>{store.gstin && <p className="mt-1 text-[13px]">GSTIN: <b className="font-medium">{store.gstin}</b></p>}</div>
+        <div><p className="logo !text-[32px]">NK<i>.</i> fashnina</p><p className="mt-1 whitespace-pre-line text-[13px] text-[#6b5d52]">{store.businessAddress}{'\n'}{store.email} · {store.phone}</p>{store.gstin && <p className="mt-1 text-[13px]">{store.tradeName} ({store.legalName})<br />GSTIN: <b className="font-medium">{store.gstin}</b></p>}</div>
         <div className="text-right"><h1 className="!text-[34px]">Invoice</h1><p className="text-[13px]">No. <b className="font-medium">{invoiceNo(o)}</b><br />Order {o.order_number}<br />Date {fmtDate(o.created_at)}</p>
           <span className={`st mt-2 ${paid ? 'ok' : 'wait'}`}>{paid ? 'Paid' : o.payment_method === 'cod' ? 'Cash on delivery: due' : 'Payment due'}</span></div>
       </header>

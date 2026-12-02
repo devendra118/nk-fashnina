@@ -1,80 +1,70 @@
 import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUp, ImagePlus } from 'lucide-react'
 import { shrink } from '../lib/resize'
-import { ImagePlus, X } from 'lucide-react'
 import { adb, isDemo } from './db'
-import { inr } from '../config/store'
+import { applySettings } from '../lib/hydrate'
+import { Banner } from '../config/store'
+import { Rich } from '../pages/Home'
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL']
-const blank = () => ({ name: '', sku: '', category_id: '', price: '', sale_price: '', fabric: '', collection: '', occasion: '', description: '', featured: false, new_arrival: true, best_seller: false, active: true, stock: Object.fromEntries(SIZES.map(s => [s, 0])), images: [] as any[], files: [] as File[] })
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const blank = (): Banner => ({ kicker: '', title: '', subtitle: '', ctaText: 'Shop now', ctaLink: '/shop', image: '', active: true })
 
-export default function Products() {
-  const [list, setList] = useState<any[] | null>(null); const [cats, setCats] = useState<any[]>([]); const [f, setF] = useState<any>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [q, setQ] = useState('')
-  const reload = async () => {
-    const [p, c] = await Promise.all([adb.from('products').select('id,name,sku,price,sale_price,active,category_id,product_variants(stock),product_images(url,sort_order)').order('created_at', { ascending: false }), adb.from('categories').select('id,name').order('sort_order')])
-    setList(p.data ?? []); setCats(c.data ?? [])
-  }
-  useEffect(() => { reload() }, [])
-  const edit = async (id?: string) => {
-    setMsg(''); if (!id) return setF(blank())
-    const { data: p } = await adb.from('products').select('*, product_variants(size,stock), product_images(id,url,sort_order)').eq('id', id).single(); if (!p) return
-    const stock: any = Object.fromEntries(SIZES.map(s => [s, 0])); p.product_variants.forEach((v: any) => { stock[v.size] = v.stock })
-    setF({ ...blank(), ...p, price: p.price ?? '', sale_price: p.sale_price ?? '', category_id: p.category_id ?? '', stock, images: [...p.product_images].sort((a: any, b: any) => a.sort_order - b.sort_order), files: [] })
-  }
-  const save = async () => {
-    setMsg(''); if (!f.name.trim() || !f.sku.trim() || !(Number(f.price) > 0)) return setMsg('Name, SKU and a price above 0 are required.')
-    if (f.sale_price !== '' && Number(f.sale_price) >= Number(f.price)) return setMsg('Sale price must be lower than the price.')
-    setBusy(true)
+/** Admin → Homepage banners. Saved as the `home_banners` setting; the homepage hero shows the active ones in this order. */
+export default function Banners() {
+  const [list, setList] = useState<Banner[] | null>(null); const [open, setOpen] = useState<number | null>(null)
+  const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null); const [busy, setBusy] = useState(false); const [dirty, setDirty] = useState(false)
+  useEffect(() => {
+    adb.from('store_settings').select('key,value').eq('key', 'home_banners').then(({ data, error }: any) => {
+      if (error) { setList([]); return setMsg({ t: error.message, bad: true }) }
+      const v = data?.[0]?.value; setList(Array.isArray(v) ? v : typeof v === 'string' ? safe(v) : [])
+    })
+  }, [])
+  const safe = (s: string): Banner[] => { try { const a = JSON.parse(s); return Array.isArray(a) ? a : [] } catch { return [] } }
+  const flash = (t: string, bad = false) => { setMsg({ t, bad }); setTimeout(() => setMsg(null), 3500) }
+  if (!list) return <p>Loading…</p>
+  const set = (i: number, patch: Partial<Banner>) => { setList(list.map((b, k) => (k === i ? { ...b, ...patch } : b))); setDirty(true) }
+  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= list.length) return; const n = [...list]; [n[i], n[j]] = [n[j], n[i]]; setList(n); setOpen(open === i ? j : open === j ? i : open); setDirty(true) }
+  const remove = (i: number) => { if (!confirm('Remove this banner?')) return; setList(list.filter((_, k) => k !== i)); setOpen(null); setDirty(true) }
+  const add = () => { setList([...list, blank()]); setOpen(list.length); setDirty(true) }
+  const upload = async (i: number, file?: File) => {
+    if (!file) return; setBusy(true)
     try {
-      const row: any = { name: f.name.trim(), sku: f.sku.trim().toUpperCase(), slug: f.slug || slugify(f.name), category_id: f.category_id || null, price: Number(f.price), sale_price: f.sale_price === '' ? null : Number(f.sale_price), fabric: f.fabric, collection: f.collection, occasion: f.occasion, description: f.description, featured: f.featured, new_arrival: f.new_arrival, best_seller: f.best_seller, active: f.active }
-      const r = f.id ? await adb.from('products').update(row).eq('id', f.id).select().single() : await adb.from('products').insert(row).select().single(); if (r.error) throw r.error
-      const pid = r.data.id
-      const v = await adb.from('product_variants').upsert(SIZES.map(s => ({ product_id: pid, sku: `${row.sku}-${s}`, size: s, stock: Math.max(0, Math.floor(Number(f.stock[s]) || 0)) })), { onConflict: 'sku' }); if (v.error) throw v.error
-      let n = f.images.length
-      for (const file of f.files as File[]) {
-        const small = await shrink(file); const path = `${pid}/${Date.now()}-${small.name}`; const up = await adb.storage.from('product-images').upload(path, small.blob, { contentType: small.blob.type }); if (up.error) throw up.error
-        const ins = await adb.from('product_images').insert({ product_id: pid, url: adb.storage.from('product-images').getPublicUrl(path).data.publicUrl, sort_order: n, is_main: n === 0 }); if (ins.error) throw ins.error; n++
-      }
-      setF(null); await reload()
-    } catch (e: any) { setMsg(e.message || 'Could not save') }
+      const small = await shrink(file, 2000); const path = `banners/${Date.now()}-${small.name}`
+      const up = await adb.storage.from('product-images').upload(path, small.blob, { contentType: small.blob.type }); if (up.error) throw up.error
+      set(i, { image: adb.storage.from('product-images').getPublicUrl(path).data.publicUrl })
+    } catch (e: any) { flash(e.message || 'Could not upload the photo', true) }
     setBusy(false)
   }
-  const del = async (id: string) => { if (confirm('Delete this product permanently? Past orders keep their details.')) { await adb.from('products').delete().eq('id', id); reload() } }
-  const toggle = async (p: any) => { await adb.from('products').update({ active: !p.active }).eq('id', p.id); reload() }
-  const Inp = (l: string, k: string, t = 'text', hint = '') => <label className="lbl">{l}<input type={t} min={t === 'number' ? 0 : undefined} className="field" value={f[k] ?? ''} onChange={e => setF({ ...f, [k]: e.target.value })} />{hint && <small className="opacity-60">{hint}</small>}</label>
-
-  if (f) return <>
-    <button className="text-sm underline" onClick={() => setF(null)}>← All products</button>
-    <h1 className="mt-2">{f.id ? 'Edit product' : 'New product'}</h1>
-    <div className="apanel grid max-w-3xl gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">{Inp('Product name', 'name')}{Inp('SKU (unique code)', 'sku', 'text', 'e.g. NK-009')}</div>
-      <div className="grid gap-4 sm:grid-cols-3"><label className="lbl">Category<select className="field" value={f.category_id} onChange={e => setF({ ...f, category_id: e.target.value })}><option value="">Choose…</option>{cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>{Inp('Price (₹)', 'price', 'number')}{Inp('Sale price (₹)', 'sale_price', 'number', 'Leave empty if not on sale')}</div>
-      <div className="grid gap-4 sm:grid-cols-3">{Inp('Fabric', 'fabric')}{Inp('Collection', 'collection')}{Inp('Occasion', 'occasion', 'text', 'Wedding, Festive, Mehendi…')}</div>
-      <label className="lbl">Description<textarea className="field" rows={4} value={f.description ?? ''} onChange={e => setF({ ...f, description: e.target.value })} /></label>
-      <fieldset><legend className="text-sm">Stock per size</legend><div className="mt-1 grid grid-cols-5 gap-2">{SIZES.map(s => <label key={s} className="text-xs">{s}<input type="number" min={0} className="field mt-1" value={f.stock[s]} onChange={e => setF({ ...f, stock: { ...f.stock, [s]: e.target.value } })} /></label>)}</div></fieldset>
-      <div className="flex flex-wrap gap-x-5 text-sm">{([['active', 'Live on website'], ['featured', 'Featured'], ['new_arrival', 'New arrival'], ['best_seller', 'Best seller']] as const).map(([k, l]) => <label key={k} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={!!f[k]} onChange={e => setF({ ...f, [k]: e.target.checked })} style={{ accentColor: '#B5502F' }} />{l}</label>)}</div>
-      <div><p className="text-sm">Photos <small className="opacity-60">(first photo is the main one; portrait 4:5 works best)</small></p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {f.images.map((im: any) => <div key={im.id} className="relative"><img src={im.url} alt="" className="h-28 w-[88px] rounded-md object-cover" /><button aria-label="Remove photo" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white" onClick={async () => { await adb.from('product_images').delete().eq('id', im.id); setF({ ...f, images: f.images.filter((x: any) => x.id !== im.id) }) }}><X size={14} /></button></div>)}
-          {f.files.map((file: File, i: number) => <div key={i} className="relative"><img src={URL.createObjectURL(file)} alt="" className="h-28 w-[88px] rounded-md object-cover opacity-80" /><span className="absolute inset-x-1 bottom-1 rounded bg-black/60 px-1 text-[10px] text-white">New</span></div>)}
-          <label className="grid h-28 w-[88px] cursor-pointer place-items-center rounded-md border-2 border-dashed border-[#E6DBC8] text-center text-xs opacity-80 hover:opacity-100"><span><ImagePlus className="mx-auto mb-1" size={20} />Add photos</span><input type="file" accept="image/*" multiple className="sr-only" onChange={e => setF({ ...f, files: [...f.files, ...Array.from(e.target.files ?? [])] })} /></label>
-        </div></div>
-      {msg && <p role="alert" className="err">{msg}</p>}
-      <div className="flex gap-3"><button disabled={busy} className="btn btn-t" onClick={save}>{busy ? 'Saving…' : 'Save product'}</button><button className="btn btn-o" onClick={() => setF(null)}>Cancel</button></div>
-      {isDemo && <p className="text-xs opacity-60">Demo: changes last until you close this tab.</p>}
-    </div></>
-
-  const shown = (list ?? []).filter(p => !q || (p.name + p.sku).toLowerCase().includes(q.toLowerCase()))
+  const save = async () => {
+    const bad = list.findIndex(b => !b.title.trim()); if (bad >= 0) { setOpen(bad); return flash(`Banner ${bad + 1} needs a headline.`, true) }
+    const clean = list.map(b => ({ ...b, title: b.title.trim(), subtitle: b.subtitle.trim(), ctaLink: b.ctaLink.trim() || '/shop' }))
+    setBusy(true); const { error } = await adb.from('store_settings').upsert([{ key: 'home_banners', value: clean, is_public: true }], { onConflict: 'key' }); setBusy(false)
+    if (error) return flash(error.message, true)
+    applySettings([{ key: 'home_banners', value: clean }]); setDirty(false); flash('Saved. The homepage now shows these banners.')
+  }
+  const Inp = (i: number, k: keyof Banner, l: string, hint = '') => <label className="lbl">{l}<input className="field" value={String(list[i][k] ?? '')} onChange={e => set(i, { [k]: e.target.value } as Partial<Banner>)} />{hint && <small className="opacity-60">{hint}</small>}</label>
   return <>
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><h1>Products</h1><p className="text-sm opacity-70">{list ? `${list.length} products` : 'Loading…'}</p></div><button className="btn btn-t" onClick={() => edit()}>+ Add product</button></div>
-    <div className="apanel"><input className="field" placeholder="Search by name or SKU" aria-label="Search products" value={q} onChange={e => setQ(e.target.value)} />
-      <div className="mt-3 overflow-x-auto"><table className="tbl"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th /></tr></thead><tbody>
-        {shown.map(p => { const st = p.product_variants.reduce((s: number, x: any) => s + x.stock, 0); const img = [...(p.product_images ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order)[0]?.url
-          return <tr key={p.id}><td><div className="flex items-center gap-3">{img ? <img src={img} alt="" className="h-14 w-11 rounded object-cover" /> : <span className="h-14 w-11 rounded bg-black/10" />}<span>{p.name}<br /><span className="text-xs opacity-60">{p.sku}</span></span></div></td>
-            <td>{cats.find(c => c.id === p.category_id)?.name ?? '—'}</td><td>{p.sale_price ? <><b className="font-medium text-terra">{inr(p.sale_price)}</b><br /><s className="text-xs opacity-60">{inr(p.price)}</s></> : inr(p.price)}</td>
-            <td>{st === 0 ? <span className="st bad">Out of stock</span> : st <= 3 ? <span className="st wait">Low · {st}</span> : st}</td>
-            <td><button className={`st ${p.active ? 'ok' : ''}`} onClick={() => toggle(p)} title="Click to show/hide on the website">{p.active ? 'Live' : 'Hidden'}</button></td>
-            <td className="whitespace-nowrap"><button className="mr-3 underline" onClick={() => edit(p.id)}>Edit</button><button className="text-terra underline" onClick={() => del(p.id)}>Delete</button></td></tr> })}
-      </tbody></table>{list && !shown.length && <p className="py-4 text-sm opacity-70">No products found.</p>}</div></div>
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h1>Homepage banners</h1><p className="text-sm opacity-70">The big slides at the top of the homepage. With no banners, the default slides are shown.</p></div><button className="btn btn-t" onClick={add}>+ Add banner</button></div>
+    {!list.length && <div className="apanel text-sm opacity-80">No banners yet. Add one, or leave this empty to keep the default homepage slides.</div>}
+    {list.map((b, i) => <div key={i} className="apanel">
+      <div className="flex flex-wrap items-center gap-3">
+        {b.image ? <img src={b.image} alt="" className="h-16 w-12 rounded object-cover" /> : <span className="grid h-16 w-12 place-items-center rounded bg-black/10 text-xs">No photo</span>}
+        <div className="min-w-0 flex-1"><b className="font-medium">{b.title ? <Rich text={b.title} /> : <span className="opacity-60">Untitled banner</span>}</b><br /><span className="text-xs opacity-60">Slide {i + 1}</span></div>
+        <button className={`st ${b.active ? 'ok' : ''}`} onClick={() => set(i, { active: !b.active })} title="Click to show or hide this slide">{b.active ? 'Showing' : 'Hidden'}</button>
+        <button className="ic !min-w-[36px]" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
+        <button className="ic !min-w-[36px]" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
+        <button className="underline" onClick={() => setOpen(open === i ? null : i)}>{open === i ? 'Close' : 'Edit'}</button>
+        <button className="text-terra underline" onClick={() => remove(i)}>Remove</button>
+      </div>
+      {open === i && <div className="mt-4 grid gap-3 border-t border-black/10 pt-4 sm:grid-cols-2">
+        {Inp(i, 'kicker', 'Small line above headline')}{Inp(i, 'title', 'Headline', 'Put *stars* around a word to colour it')}
+        <label className="lbl sm:col-span-2">Text<textarea className="field" rows={2} value={b.subtitle} onChange={e => set(i, { subtitle: e.target.value })} /></label>
+        {Inp(i, 'ctaText', 'Button text')}{Inp(i, 'ctaLink', 'Button link', 'e.g. /shop/lehengas or /shop?occasion=Wedding')}
+        <div className="sm:col-span-2"><p className="text-sm">Photo <small className="opacity-60">(portrait works best)</small></p>
+          <label className="mt-1 inline-flex cursor-pointer items-center gap-2 rounded-md border-2 border-dashed border-[#D6BF9C] px-4 py-3 text-sm"><ImagePlus size={18} />{b.image ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={e => upload(i, e.target.files?.[0])} /></label></div>
+      </div>}
+    </div>)}
+    <div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={busy || !dirty} className="btn btn-t" onClick={save}>{busy ? 'Please wait…' : 'Save banners'}</button>
+      {dirty && <span className="text-sm opacity-70">Unsaved changes</span>}{msg && <p role="status" className={`text-sm ${msg.bad ? 'err' : 'text-green-700'}`}>{msg.bad ? '' : '✓ '}{msg.t}</p>}</div>
+    {isDemo && <p className="mt-2 text-xs opacity-60">Demo: changes last until you close this tab.</p>}
   </>
 }
