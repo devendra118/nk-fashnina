@@ -29,3 +29,7 @@ src/components/AutoRail.tsx (new), src/pages/Home.tsx, src/pages/Auth.tsx, src/p
 - A logged-in customer's order no longer fails if the login lookup fails; a Supabase hiccup no longer crashes the function.
 - Website shows clear messages (no internet / ordering not switched on / try again) instead of "Something went wrong".
 - See UPDATE-GUIDE.md for the step-by-step Netlify update.
+
+## Security fix (important): run supabase/migration_006.sql
+A logged-in customer could change their own profile `role` to `admin` through the Supabase API (the "own_upd" policy allowed it).
+migration_006.sql limits website updates to full_name + phone and blocks any role change from the website.
