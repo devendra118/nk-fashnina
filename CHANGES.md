@@ -37,3 +37,9 @@ migration_006.sql limits website updates to full_name + phone and blocks any rol
 ## Continue with Google
 - Login + signup pages: "Continue with Google" button (Supabase OAuth). Returns the customer to the page they came from (on-site paths only).
 - Setup steps (Google Cloud + Supabase): GOOGLE-LOGIN.md.
+
+## Login / signup page redesign (only this page)
+- Light, soft blush-rose-lilac background, white rounded form card, plum text, larger and bolder type (labels 16px, fields 17px, medium weight),
+  taller fields and buttons, clearer links and messages, smaller picture on phones so the form is reached faster.
+- All CSS is scoped under `.auth` in src/index.css (section "LOGIN / SIGNUP PAGE ONLY"); no other page changed (checked pixel by pixel).
+- Login and signup share one component, so both pages got the same look.

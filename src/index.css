@@ -405,5 +405,62 @@ body::before { background: radial-gradient(55vw 50vh at 8% 10%, var(--g1), trans
 .or-line { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
 
+
+/* =========================================================
+   LOGIN / SIGNUP PAGE ONLY. Every rule below starts with .auth, so no other page is touched.
+   Goal: easy-to-read, slightly bolder type + a light, soft, feminine look.
+   ========================================================= */
+.auth {
+  --ink: #3A1F2D; --muted: #6B4B5A; --line: #EBC8D4; --terra: #B8335F; --terra2: #D04F73; --mus: #E9A27C; --glass: rgba(255, 255, 255, .78); --inv: #fff;
+  color: var(--ink);
+  background: radial-gradient(55% 50% at 88% 8%, #FFE6E0 0, transparent 70%), radial-gradient(55% 55% at 8% 92%, #F3E1F6 0, transparent 70%), linear-gradient(160deg, #FFF7F4, #FDEAEF 55%, #F9E7F4);
+}
+/* left picture panel: pastel blush -> rose -> lilac */
+:root:not([data-nk]) .auth .art { background: linear-gradient(145deg, #FFE6DE, #FAD2DE 50%, #E8D8F6); }
+.auth .art .blob.b1 { background: #FFC7D4; } .auth .art .blob.b2 { background: #D9C4F3; }
+.auth .art img.art-photo { border: 6px solid rgba(255, 255, 255, .9); box-shadow: 0 34px 60px -30px rgba(184, 51, 95, .5); }
+.auth .art .art-logo { position: absolute; z-index: 2; left: 22px; top: 22px; width: 84px; height: 84px; background: #7A2E4D; filter: drop-shadow(0 2px 8px rgba(255, 255, 255, .8)); }
+.auth .gc { color: var(--ink); background: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .95); font-size: 15px; font-weight: 500; padding: 14px 18px; }
+.auth .gc b { font: 600 26px 'Cormorant Garamond', Georgia, serif; }
+
+/* the form becomes a soft white card */
+.auth form { background: rgba(255, 255, 255, .78); border: 1px solid #F3D5DE; border-radius: 28px; padding: 40px 38px; margin: 40px auto; max-width: 500px; box-shadow: 0 34px 60px -38px rgba(184, 51, 95, .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.auth .auth-mark .logo-mark { width: 72px; height: 72px; background: #7A2E4D; }
+.auth form .kicker { font-size: 13px; font-weight: 500; letter-spacing: .18em; color: var(--terra); }
+.auth form h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(42px, 5vw, 56px) !important; font-weight: 600; line-height: 1.05; color: #3A1F2D; }
+.auth form .sub { font-size: 18px; font-weight: 500; color: var(--muted); margin-top: 8px; }
+
+/* labels, fields: bigger, darker, bolder */
+.auth form .lbl { font-size: 16px; font-weight: 500; color: var(--ink); }
+.auth form .lbl small, .auth form .text-muted { font-size: 14px; font-weight: 400; color: var(--muted); }
+.auth .field { min-height: 56px; font-size: 17px; font-weight: 500; color: var(--ink); background: #fff; border: 1.5px solid #E8BDCB; border-radius: 14px; padding: 0 16px; margin-top: 8px; }
+.auth .field:hover { border-color: #D98BA5; }
+.auth .field:focus { border-color: #C8436E; box-shadow: 0 0 0 4px rgba(200, 67, 110, .16); }
+.auth .relative .ic { top: calc(50% + 4px) !important; transform: translateY(-50%) !important; }
+
+/* buttons */
+.auth .btn-google { min-height: 56px; font-size: 16px; font-weight: 500; border: 1.5px solid #EBC8D4; border-radius: 14px; color: #3A1F2D; }
+.auth .or-line { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: .1em; }
+.auth form .btn-t { min-height: 58px; font-size: 16px; font-weight: 500; letter-spacing: .12em; border-radius: 14px; background: linear-gradient(110deg, #B8335F, #CF4D72 55%, #DB6A82); background-size: 100% 100%; animation: none; box-shadow: 0 16px 28px -14px rgba(184, 51, 95, .75); }
+.auth form .btn-t:hover:not(:disabled) { box-shadow: 0 20px 34px -14px rgba(184, 51, 95, .85); transform: translateY(-2px); }
+
+/* helper text, links, messages */
+.auth form p.text-sm { font-size: 16px !important; font-weight: 500; color: var(--ink); line-height: 1.6; }
+.auth form p.text-xs { font-size: 14px !important; color: var(--muted); }
+.auth form a.underline, .auth form button.underline { font-weight: 500; color: var(--terra); text-underline-offset: 4px; }
+.auth form .panel { font-size: 15px !important; font-weight: 500; line-height: 1.55; color: var(--ink); background: #FFF1F4; border: 1px solid #F3CFDA; border-radius: 14px; padding: 14px 16px; }
+.auth .err { color: #B42318; font-size: 15px !important; font-weight: 500; }
+.auth form [role="alert"].text-green-700 { color: #1F7A4D; font-size: 15px; font-weight: 500; }
+
+@media (max-width: 859px) {   /* phones: smaller picture so the form is reached quickly */
+  .auth .art { padding: 22px 22px 34px; }
+  .auth .art img.art-photo { max-width: 180px; border-width: 4px; }
+  .auth .art .art-logo { width: 58px; height: 58px; left: 14px; top: 14px; }
+  .auth .gc { transform: scale(.88); transform-origin: left bottom; }
+}
+@media (max-width: 520px) {
+  .auth form { padding: 28px 20px; margin: 16px 12px 28px; width: auto; border-radius: 24px; }
+}
+
 /* Tailwind utilities last, so `hidden`, `absolute`, `w-auto` etc. win over the theme classes above */
 @tailwind utilities;

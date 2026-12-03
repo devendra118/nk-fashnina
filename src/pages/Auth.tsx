@@ -29,7 +29,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const next = sp.get('next') ? `?next=${encodeURIComponent(sp.get('next')!)}` : ''
   return <div className="auth">
     <div className="art"><div className="blob b1" /><div className="blob b2" /><img className="art-photo" src={ph('auth', su ? 3 : 0)} alt="" />
-      <img className="art-logo" src="/logo-white.png" alt="NK fashnina" width="96" height="96" />
+      <span className="logo-mark art-logo" role="img" aria-label="NK fashnina logo" />
       <div className="gc glass" style={{ left: '8%', bottom: '12%' }}>{su ? 'Members get' : 'Welcome back to'}<b>{su ? 'Early access to drops' : 'NK. fashnina'}</b></div></div>
     <form onSubmit={submit} noValidate className="pg">
       <Link to="/" aria-label="Back to NK. fashnina home" className="auth-mark"><span className="logo-mark" role="img" aria-label="NK fashnina logo" /></Link>
